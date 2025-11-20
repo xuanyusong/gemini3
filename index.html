@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Brotato Clone - 土豆勇者</title>
+    <link rel="icon" href="logo.png">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #222;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+        }
+        
+        /* UI Layer */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px black;
+            pointer-events: none;
+        }
+
+        /* Items Display */
+        #items-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            max-width: 400px;
+            justify-content: flex-end;
+            pointer-events: none;
+        }
+        .item-slot {
+            width: 40px;
+            height: 40px;
+            background: rgba(0,0,0,0.6);
+            border: 2px solid #555;
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            color: #fff;
+            text-shadow: 0 0 5px #000;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+        }
+
+        .bar-container {
+            width: 200px;
+            height: 20px;
+            background: #444;
+            border: 2px solid #000;
+            margin-bottom: 10px;
+            position: relative;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        
+        #hp-bar { background: #ff4444; width: 100%; height: 100%; transition: width 0.2s; }
+        #xp-bar { background: #44ff44; width: 0%; height: 100%; transition: width 0.2s; }
+        .bar-text {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            text-align: center;
+            line-height: 20px;
+            font-size: 14px;
+            text-shadow: 1px 1px 1px #000;
+        }
+
+        /* Upgrade Menu */
+        #upgrade-menu {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            pointer-events: auto;
+            z-index: 10;
+            overflow-y: auto;
+            padding: 10px;
+        }
+        #upgrade-menu h2 { 
+            color: #fff; 
+            font-size: clamp(24px, 5vw, 40px); 
+            margin-bottom: clamp(15px, 3vh, 40px); 
+        }
+        .card-container { 
+            display: flex; 
+            gap: clamp(8px, 1.5vw, 20px); 
+            flex-wrap: wrap; 
+            justify-content: center; 
+            padding: clamp(10px, 2vw, 20px);
+            max-width: 90vw;
+        }
+        .card {
+            width: clamp(85px, 22vw, 200px);
+            height: clamp(135px, 30vw, 260px);
+            background: #333;
+            border: clamp(2px, 0.3vw, 4px) solid #555;
+            border-radius: clamp(8px, 1.5vw, 15px);
+            padding: clamp(8px, 2vw, 20px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: transform 0.1s, border-color 0.1s;
+            color: white;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        .card:hover { transform: scale(1.05); border-color: #fff; background: #444; }
+        .card:active { transform: scale(0.95); }
+        .card-icon { 
+            font-size: clamp(28px, 6vw, 50px); 
+            margin-bottom: clamp(4px, 1vw, 10px); 
+        }
+        .card-title { 
+            font-size: clamp(12px, 2.5vw, 22px); 
+            font-weight: bold; 
+            color: #ffcc00; 
+        }
+        .card-desc { 
+            font-size: clamp(10px, 2vw, 16px); 
+            color: #ccc; 
+            line-height: 1.3;
+        }
+        .card-stat { 
+            font-size: clamp(9px, 1.8vw, 14px); 
+            color: #88ff88; 
+            margin-top: clamp(4px, 1vw, 10px); 
+        }
+
+        /* Game Over Screen */
+        #game-over {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(50, 0, 0, 0.9);
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            pointer-events: auto;
+            z-index: 20;
+            color: white;
+        }
+        button.restart-btn {
+            padding: 15px 40px;
+            font-size: 24px;
+            background: #ff4444;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        button.restart-btn:hover { background: #ff6666; }
+
+        /* Start Screen */
+        #start-screen {
+            display: flex;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            pointer-events: auto;
+            z-index: 30;
+            color: white;
+        }
+
+        /* Joystick */
+        #joystick-container {
+            position: absolute;
+            bottom: 50px;
+            left: 50px;
+            width: 120px;
+            height: 120px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            display: none; 
+            touch-action: none;
+            pointer-events: auto;
+            z-index: 50;
+        }
+        #joystick-knob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 50px;
+            height: 50px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+        @media (pointer: coarse) {
+            #joystick-container { display: block; }
+        }
+        
+        /* Mobile optimizations */
+        @media (max-width: 768px) {
+            #hud {
+                font-size: 16px;
+            }
+            .bar-container {
+                width: 150px;
+                height: 16px;
+            }
+            .bar-text {
+                font-size: 12px;
+                line-height: 16px;
+            }
+            #items-container {
+                max-width: 200px;
+            }
+            .item-slot {
+                width: 32px;
+                height: 32px;
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="ui-layer">
+    <div id="hud">
+        <div class="bar-container">
+            <div id="hp-bar"></div>
+            <div class="bar-text"><span id="hp-text">20/20</span> 血量</div>
+        </div>
+        <div class="bar-container" style="border-color: #004400;">
+            <div id="xp-bar"></div>
+            <div class="bar-text">等级 <span id="lvl-text">1</span></div>
+        </div>
+        <div style="margin-top:10px;">关卡: <span id="stage-text">1</span> / 10</div>
+        <div>倒计时: <span id="stage-timer-text">30</span>s</div>
+        <div style="font-size: 14px; color: #aaa;">总分: <span id="score-text">0</span></div>
+    </div>
+
+    <div id="items-container">
+        <!-- Items injected here -->
+        </div>
+
+    <div id="upgrade-menu">
+        <h2>升级啦！</h2>
+        <div class="card-container" id="cards-box">
+            <!-- Cards injected here -->
+        </div>
+    </div>
+
+    <div id="game-over">
+        <h1 style="font-size: 60px; color: #ff4444;">你挂了</h1>
+        <h2>存活时间: <span id="final-time">0:00</span></h2>
+        <h2>最终等级: <span id="final-level">1</span></h2>
+        <button class="restart-btn" onclick="restartGame()">重新开始</button>
+        </div>
+
+    <div id="start-screen">
+        <img src="logo.png" alt="Logo" style="width: 150px; height: 150px; border-radius: 20px; margin-bottom: 20px; box-shadow: 0 0 30px rgba(255,204,0,0.5);">
+        <h1 style="font-size: 60px; color: #ffcc00;">土豆幸存者</h1>
+        <p>WASD / 方向键 移动</p>
+        <p>移动端支持虚拟摇杆</p>
+        <p>自动瞄准攻击</p>
+        <button class="restart-btn" onclick="startGame()" style="background:#44cc44;">开始游戏</button>
+    </div>
+
+    <div id="joystick-container">
+        <div id="joystick-knob"></div>
+    </div>
+</div>
+
+<script>
+/**
+ * POTATO SURVIVOR - Simple Roguelite
+ */
+
+// --- Engine & Context ---
+const playerImg = new Image();
+playerImg.src = 'a.jpg';
+
+const bossImg = new Image();
+bossImg.src = 'logo.png'; // Boss Image
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let WIDTH, HEIGHT;
+
+function resize() {
+    WIDTH = canvas.width = window.innerWidth;
+    HEIGHT = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// --- Game State ---
+let gameState = 'START'; // START, PLAYING, PAUSED, GAMEOVER
+let lastTime = 0;
+let gameTime = 0;
+let score = 0;
+
+// Mobile detection
+const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || 
+                 (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
+// Inputs
+const keys = { w:false, a:false, s:false, d:false };
+
+window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if(k === 'w' || k === 'arrowup') keys.w = true;
+    if(k === 'a' || k === 'arrowleft') keys.a = true;
+    if(k === 's' || k === 'arrowdown') keys.s = true;
+    if(k === 'd' || k === 'arrowright') keys.d = true;
+});
+window.addEventListener('keyup', e => {
+    const k = e.key.toLowerCase();
+    if(k === 'w' || k === 'arrowup') keys.w = false;
+    if(k === 'a' || k === 'arrowleft') keys.a = false;
+    if(k === 's' || k === 'arrowdown') keys.s = false;
+    if(k === 'd' || k === 'arrowright') keys.d = false;
+});
+
+// --- Virtual Joystick for Mobile ---
+const joystickContainer = document.getElementById('joystick-container');
+const joystickKnob = document.getElementById('joystick-knob');
+let joystickActive = false;
+let joystickDir = { x: 0, y: 0 };
+
+function handleJoystickStart(e) {
+    if (gameState !== 'PLAYING') return;
+    joystickActive = true;
+    handleJoystickMove(e);
+}
+
+function handleJoystickMove(e) {
+    if (!joystickActive) return;
+    
+    e.preventDefault();
+    const touch = e.touches ? e.touches[0] : e;
+    const rect = joystickContainer.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    
+    let deltaX = touch.clientX - centerX;
+    let deltaY = touch.clientY - centerY;
+    
+    // Limit to container radius
+    const maxRadius = rect.width / 2;
+    const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+    
+    if (distance > maxRadius) {
+        deltaX = (deltaX / distance) * maxRadius;
+        deltaY = (deltaY / distance) * maxRadius;
+    }
+    
+    // Update knob position
+    joystickKnob.style.left = `${50 + (deltaX / maxRadius) * 50}%`;
+    joystickKnob.style.top = `${50 + (deltaY / maxRadius) * 50}%`;
+    
+    // Normalize direction (-1 to 1)
+    joystickDir.x = deltaX / maxRadius;
+    joystickDir.y = deltaY / maxRadius;
+    
+    // Apply deadzone
+    const deadzone = 0.2;
+    if (Math.abs(joystickDir.x) < deadzone) joystickDir.x = 0;
+    if (Math.abs(joystickDir.y) < deadzone) joystickDir.y = 0;
+}
+
+function handleJoystickEnd(e) {
+    joystickActive = false;
+    joystickDir = { x: 0, y: 0 };
+    
+    // Reset knob position
+    joystickKnob.style.left = '50%';
+    joystickKnob.style.top = '50%';
+}
+
+// Touch events
+joystickContainer.addEventListener('touchstart', handleJoystickStart, { passive: false });
+joystickContainer.addEventListener('touchmove', handleJoystickMove, { passive: false });
+joystickContainer.addEventListener('touchend', handleJoystickEnd);
+joystickContainer.addEventListener('touchcancel', handleJoystickEnd);
+
+// Mouse events (for testing on desktop)
+joystickContainer.addEventListener('mousedown', handleJoystickStart);
+joystickContainer.addEventListener('mousemove', handleJoystickMove);
+joystickContainer.addEventListener('mouseup', handleJoystickEnd);
+joystickContainer.addEventListener('mouseleave', handleJoystickEnd);
+
+// --- Entities ---
+
+class Player {
+    constructor() {
+        this.x = WIDTH / 2;
+        this.y = HEIGHT / 2;
+        this.radius = isMobile ? 16 : 20; // Smaller on mobile
+        this.color = '#ffcc88'; // Potato color
+        
+        // Stats
+        this.maxHp = 20;
+        this.hp = 20;
+        this.speed = 200; // px per second
+        this.level = 1;
+        this.xp = 0;
+        this.xpToNext = 20; // Increased base requirement (was 10)
+        
+        // Combat Stats
+        this.damageMult = 1;
+        this.attackSpeedMult = 1;
+        this.range = 250;
+        this.projectileSpeed = 400;
+        this.pierce = 0;
+        this.projectileCount = 1;
+        
+        this.maxWeapons = 6;
+        this.weapons = [
+            { cooldown: 0, maxCooldown: 0.5, type: 'gun' } 
+        ];
+
+        this.invulnerableTime = 0;
+    }
+
+    update(dt) {
+        // Movement - Keyboard + Joystick
+        let dx = 0, dy = 0;
+        
+        // Keyboard input
+        if (keys.w) dy -= 1;
+        if (keys.s) dy += 1;
+        if (keys.a) dx -= 1;
+        if (keys.d) dx += 1;
+        
+        // Joystick input (overrides keyboard if active)
+        if (joystickActive || (joystickDir.x !== 0 || joystickDir.y !== 0)) {
+            dx = joystickDir.x;
+            dy = joystickDir.y;
+        }
+
+        // Normalize only if using keyboard
+        if (!joystickActive && (dx !== 0 || dy !== 0)) {
+            const len = Math.sqrt(dx*dx + dy*dy);
+            dx /= len;
+            dy /= len;
+        }
+
+        this.x += dx * this.speed * dt;
+        this.y += dy * this.speed * dt;
+
+        // Bounds
+        this.x = Math.max(this.radius, Math.min(WIDTH - this.radius, this.x));
+        this.y = Math.max(this.radius, Math.min(HEIGHT - this.radius, this.y));
+
+        // Weapons
+        this.weapons.forEach((w, index) => {
+            if (w.cooldown > 0) w.cooldown -= dt;
+            
+            // Fixed Layout: Left 3, Right 3
+            // Grid layout filling:
+            // 0  1
+            // 2  3
+            // 4  5
+            
+            const col = index % 2; // 0: Left, 1: Right
+            const row = Math.floor(index / 2); // 0, 1, 2
+            
+            // Offsets
+            const offsetX = (col === 0 ? -1 : 1) * 45; // 45px left or right
+            const offsetY = (row - 1) * 40; // -40, 0, +40
+            
+            const wx = this.x + offsetX;
+            const wy = this.y + offsetY;
+            
+            // Store pos
+            w.x = wx;
+            w.y = wy;
+
+            if (w.cooldown <= 0) {
+                // Find enemy nearest to the weapon (or player)
+                const target = this.findNearestEnemy(wx, wy); 
+                
+                if (target) {
+                    this.shoot(target, w);
+                    w.cooldown = w.maxCooldown / this.attackSpeedMult;
+                }
+            }
+        });
+
+        // Invulnerability blink
+        if (this.invulnerableTime > 0) this.invulnerableTime -= dt;
+    }
+
+    findNearestEnemy(x, y) {
+        // x, y optional, default to player pos
+        const ox = x || this.x;
+        const oy = y || this.y;
+        
+        let nearest = null;
+        let minDist = this.range;
+        
+        for (const enemy of enemies) {
+            const dist = Math.hypot(enemy.x - ox, enemy.y - oy);
+            if (dist < minDist) {
+                minDist = dist;
+                nearest = enemy;
+            }
+        }
+        return nearest;
+    }
+
+    shoot(target, weapon) {
+        // Calculate angle from WEAPON to TARGET
+        const angle = Math.atan2(target.y - weapon.y, target.x - weapon.x);
+        
+        // Spawn projectiles
+        // If projectileCount > 1, spread them slightly
+        for(let i=0; i<this.projectileCount; i++) {
+            const spread = (i - (this.projectileCount-1)/2) * 0.2; // 0.2 radians spread
+            projectiles.push(new Projectile(
+                weapon.x, weapon.y, // Spawn at weapon location
+                angle + spread, 
+                this.projectileSpeed, 
+                25 * this.damageMult, 
+                this.pierce
+            ));
+        }
+    }
+
+    takeDamage(amount) {
+        if (this.invulnerableTime > 0) return;
+        this.hp -= amount;
+        this.invulnerableTime = 0.5;
+        spawnText(this.x, this.y, `-${amount}`, '#ff0000');
+        
+        if (this.hp <= 0) {
+            gameOver();
+        }
+        updateUI();
+    }
+
+    gainXp(amount) {
+        this.xp += amount;
+        // Use while loop to handle multiple level ups, but we can only show one menu at a time.
+        // So we pause if we hit the threshold.
+        if (this.xp >= this.xpToNext) {
+            this.xp -= this.xpToNext;
+            this.level++;
+            this.xpToNext = Math.floor(this.xpToNext * 1.2) + 50; // Steeper curve: previous * 1.2 + 50 flat
+            this.hp = this.maxHp; 
+            spawnText(this.x, this.y - 30, "升级!", "#ffff00", 30);
+            openUpgradeMenu();
+        }
+        updateUI();
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        
+        // Invulnerability blink
+        if (this.invulnerableTime > 0 && Math.floor(Date.now() / 100) % 2 === 0) {
+            ctx.globalAlpha = 0.5;
+        }
+
+        // Range indicator (faint)
+        ctx.save();
+        ctx.globalAlpha = 0.05;
+        ctx.fillStyle = 'white';
+        ctx.beginPath();
+        ctx.arc(0, 0, this.range, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Draw Image
+        const size = this.radius * 2.5; 
+        if (playerImg.complete && playerImg.naturalWidth !== 0) {
+             // Draw rounded image
+             ctx.save();
+             ctx.beginPath();
+             ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+             ctx.clip();
+             ctx.drawImage(playerImg, -size/2, -size/2, size, size);
+             ctx.restore();
+             
+             // Border
+             ctx.strokeStyle = '#fff';
+             ctx.lineWidth = 2;
+             ctx.beginPath();
+             ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+             ctx.stroke();
+            } else {
+             // Fallback
+            ctx.fillStyle = this.color;
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // HP Bar above head
+        const hpBarWidth = 50;
+        const hpBarHeight = 6;
+        const hpBarY = -this.radius - 15;
+        
+        // Background
+        ctx.fillStyle = '#333';
+        ctx.fillRect(-hpBarWidth/2, hpBarY, hpBarWidth, hpBarHeight);
+        
+        // Foreground
+        const hpPercent = Math.max(0, this.hp / this.maxHp);
+        ctx.fillStyle = hpPercent > 0.5 ? '#44ff44' : (hpPercent > 0.25 ? '#ffff44' : '#ff4444');
+        ctx.fillRect(-hpBarWidth/2, hpBarY, hpBarWidth * hpPercent, hpBarHeight);
+        
+        // Border
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(-hpBarWidth/2, hpBarY, hpBarWidth, hpBarHeight);
+
+        // Draw Weapons (before ctx.restore() so they use the translated coordinates)
+        this.weapons.forEach((w, index) => {
+            // Calculate position based on index immediately
+            const col = index % 2; // 0: Left, 1: Right
+            const row = Math.floor(index / 2); // 0, 1, 2
+            const offsetX = (col === 0 ? -1 : 1) * 45;
+            const offsetY = (row - 1) * 40;
+            
+            const rx = offsetX;
+            const ry = offsetY;
+            
+            // Draw weapon as a circle with gun icon
+            ctx.fillStyle = "rgba(100, 100, 100, 0.8)";
+            ctx.beginPath();
+            ctx.arc(rx, ry, 12, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.strokeStyle = "#ffcc00";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Draw gun barrel
+            ctx.fillStyle = "#ffcc00";
+            ctx.fillRect(rx - 8, ry - 3, 16, 6);
+            ctx.fillStyle = "#666";
+            ctx.fillRect(rx - 5, ry - 5, 8, 10);
+        });
+
+        ctx.restore();
+    }
+}
+
+class Enemy {
+    constructor() {
+        // Spawn at edge
+        if (Math.random() < 0.5) {
+            this.x = Math.random() < 0.5 ? -50 : WIDTH + 50;
+            this.y = Math.random() * HEIGHT;
+        } else {
+            this.x = Math.random() * WIDTH;
+            this.y = Math.random() < 0.5 ? -50 : HEIGHT + 50;
+        }
+        
+        this.radius = isMobile ? 12 : 15; // Smaller on mobile
+        this.color = '#88ff88';
+        this.hp = 15 + (player.level * 5);
+        this.speed = isMobile ? 70 + Math.random() * 30 : 80 + Math.random() * 40; // Slower on mobile
+        this.damage = 5;
+        this.xpValue = 2;
+    }
+
+    update(dt) {
+        const angle = Math.atan2(player.y - this.y, player.x - this.x);
+        this.x += Math.cos(angle) * this.speed * dt;
+        this.y += Math.sin(angle) * this.speed * dt;
+
+        // Collision with other enemies (Soft collision)
+        for (const other of enemies) {
+            if (other === this) continue;
+            const dx = this.x - other.x;
+            const dy = this.y - other.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = this.radius + other.radius;
+            
+            if (dist < minDist && dist > 0) {
+                const overlap = minDist - dist;
+                const pushX = dx / dist;
+                const pushY = dy / dist;
+                
+                // Smooth repulsion: Force is proportional to overlap distance
+                // This creates a spring-like effect instead of a constant jittery kick
+                const repulsionStrength = 4.0; 
+                
+                this.x += pushX * overlap * repulsionStrength * dt;
+                this.y += pushY * overlap * repulsionStrength * dt;
+            }
+        }
+
+        // Collision with player
+        const dist = Math.hypot(player.x - this.x, player.y - this.y);
+        if (dist < player.radius + this.radius) {
+            player.takeDamage(this.damage);
+        }
+    }
+
+    takeDamage(amount) {
+        this.hp -= amount;
+        spawnText(this.x, this.y, Math.floor(amount), '#fff');
+        if (this.hp <= 0) {
+            this.die();
+            return true; // Dead
+        }
+        return false;
+    }
+
+    die() {
+        score += 10;
+        
+        if (this.isBoss) {
+            // Boss Loot Explosion!
+            // Split XP into many orbs for visual effect
+            const orbCount = 20;
+            const valPerOrb = this.xpValue / orbCount;
+            
+            for (let i = 0; i < orbCount; i++) {
+                // Scatter orbs
+                const angle = Math.random() * Math.PI * 2;
+                const dist = Math.random() * 60;
+                const ox = this.x + Math.cos(angle) * dist;
+                const oy = this.y + Math.sin(angle) * dist;
+                xpOrbs.push(new XpOrb(ox, oy, valPerOrb));
+            }
+        } else {
+            xpOrbs.push(new XpOrb(this.x, this.y, this.xpValue));
+        }
+
+        // Simple death particles
+        for(let i=0; i<3; i++) {
+            particles.push(new Particle(this.x, this.y, this.color));
+        }
+    }
+
+    draw(ctx) {
+        if (this.isBoss && bossImg.complete && bossImg.naturalWidth !== 0) {
+            // Draw Boss Image
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            
+            // Boss HP Bar
+            const hpBarWidth = this.radius * 2;
+            const hpBarHeight = 8;
+            const hpBarY = -this.radius - 20;
+            
+            // Draw Image
+            const size = this.radius * 2.2;
+            ctx.drawImage(bossImg, -size/2, -size/2, size, size);
+            
+            // HP Bar Bg
+            ctx.fillStyle = '#333';
+            ctx.fillRect(-hpBarWidth/2, hpBarY, hpBarWidth, hpBarHeight);
+            // HP Bar Fg
+            const hpPct = Math.max(0, this.hp / this.maxHp);
+            ctx.fillStyle = '#ff0000';
+            ctx.fillRect(-hpBarWidth/2, hpBarY, hpBarWidth * hpPct, hpBarHeight);
+            
+            ctx.restore();
+            return;
+        }
+
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#55aa55';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        
+        // Angry eyebrows
+        ctx.strokeStyle = 'black';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(this.x - 8, this.y - 5);
+        ctx.lineTo(this.x - 2, this.y - 2);
+        ctx.moveTo(this.x + 8, this.y - 5);
+        ctx.lineTo(this.x + 2, this.y - 2);
+        ctx.stroke();
+    }
+}
+
+class Projectile {
+    constructor(x, y, angle, speed, damage, pierce) {
+        this.x = x;
+        this.y = y;
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+        this.radius = 5;
+        this.damage = damage;
+        this.pierce = pierce; // How many enemies it can hit
+        this.life = 1.5; // Seconds
+        this.hitList = []; // Enemies already hit
+    }
+
+    update(dt) {
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.life -= dt;
+    }
+
+    draw(ctx) {
+        ctx.fillStyle = '#ffff00';
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI*2);
+        ctx.fill();
+    }
+}
+
+class XpOrb {
+    constructor(x, y, val) {
+        this.x = x;
+        this.y = y;
+        this.val = val;
+        this.radius = 6;
+        this.magnetized = false;
+    }
+
+    update(dt) {
+        const dist = Math.hypot(player.x - this.x, player.y - this.y);
+        
+        // Magnet range
+        if (dist < 100) this.magnetized = true;
+
+        if (this.magnetized) {
+            const angle = Math.atan2(player.y - this.y, player.x - this.x);
+            const speed = 400;
+            this.x += Math.cos(angle) * speed * dt;
+            this.y += Math.sin(angle) * speed * dt;
+
+            if (dist < player.radius + this.radius) {
+                player.gainXp(this.val);
+                return true; // Collected
+            }
+        }
+        return false;
+    }
+
+    draw(ctx) {
+        ctx.fillStyle = '#00ff00';
+        ctx.beginPath();
+        ctx.rect(this.x - 4, this.y - 4, 8, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#88ff88';
+        ctx.stroke();
+    }
+}
+
+class Particle {
+    constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.color = color;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 100;
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+        this.life = 0.5;
+        this.maxLife = 0.5;
+    }
+    update(dt) {
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.life -= dt;
+    }
+    draw(ctx) {
+        ctx.globalAlpha = this.life / this.maxLife;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 3, 0, Math.PI*2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+    }
+}
+
+class FloatingText {
+    constructor(x, y, text, color, size=16) {
+        this.x = x;
+        this.y = y;
+        this.text = text;
+        this.color = color;
+        this.size = size;
+        this.life = 0.8;
+        this.vy = -30;
+    }
+    update(dt) {
+        this.y += this.vy * dt;
+        this.life -= dt;
+    }
+    draw(ctx) {
+        ctx.font = `bold ${this.size}px sans-serif`;
+        ctx.fillStyle = this.color;
+        ctx.strokeStyle = 'black';
+        ctx.lineWidth = 2;
+        ctx.strokeText(this.text, this.x, this.y);
+        ctx.fillText(this.text, this.x, this.y);
+    }
+}
+
+class Clone {
+    constructor() {
+        this.x = player.x;
+        this.y = player.y;
+        this.radius = 15; // Slightly smaller than player
+        this.color = '#ffcc88';
+        this.range = 200;
+        this.cooldown = 0;
+        this.maxCooldown = 1.0;
+    }
+
+    update(dt, index, total) {
+        // Orbit logic - keeps them centered around player
+        const orbitRadius = 60;
+        // Angle changes over time to rotate, plus offset based on index
+        const angle = (Date.now() / 1000) + (index * (Math.PI * 2 / total));
+        
+        this.x = player.x + Math.cos(angle) * orbitRadius;
+        this.y = player.y + Math.sin(angle) * orbitRadius;
+        
+        // Shoot logic
+        this.cooldown -= dt;
+        if (this.cooldown <= 0) {
+            const target = this.findNearestEnemy();
+            if (target) {
+                this.shoot(target);
+                this.cooldown = this.maxCooldown / player.attackSpeedMult;
+            }
+        }
+    }
+
+    findNearestEnemy() {
+        let nearest = null;
+        let minDist = this.range + (player.range - 250); // Inherit range bonuses
+        
+        for (const enemy of enemies) {
+            const dist = Math.hypot(enemy.x - this.x, enemy.y - this.y);
+            if (dist < minDist) {
+                minDist = dist;
+                nearest = enemy;
+            }
+        }
+        return nearest;
+    }
+
+    shoot(target) {
+        const angle = Math.atan2(target.y - this.y, target.x - this.x);
+        projectiles.push(new Projectile(
+            this.x, this.y, 
+            angle, 
+            400, 
+            15 * player.damageMult, // 15 Base damage
+            player.pierce 
+        ));
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        
+        // Draw Image (Smaller)
+        const size = this.radius * 2.5; 
+        if (playerImg.complete && playerImg.naturalWidth !== 0) {
+             ctx.save();
+             ctx.beginPath();
+             ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+             ctx.clip();
+             ctx.globalAlpha = 0.7; // Ghostly transparency
+             ctx.drawImage(playerImg, -size/2, -size/2, size, size);
+             ctx.restore();
+             
+             ctx.strokeStyle = '#88ffff'; // Blueish ghost border
+             ctx.lineWidth = 2;
+             ctx.beginPath();
+             ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+             ctx.stroke();
+        } else {
+            ctx.fillStyle = this.color;
+            ctx.globalAlpha = 0.7;
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+
+// --- Global Lists ---
+let player;
+let clones = [];
+let enemies = [];
+let projectiles = [];
+let xpOrbs = [];
+let particles = [];
+let floatingTexts = [];
+
+let spawnTimer = 0;
+let spawnRate = 1.0; // seconds
+let currentStage = 1;
+let stageTimer = 60;
+const STAGE_DURATION = 60;
+const MAX_STAGES = 10;
+
+// --- Game Loop ---
+
+function init() {
+    player = new Player();
+    clones = [];
+    enemies = [];
+    projectiles = [];
+    xpOrbs = [];
+    particles = [];
+    floatingTexts = [];
+    score = 0;
+    gameTime = 0;
+    spawnRate = 1.0;
+    
+    currentStage = 1;
+    stageTimer = STAGE_DURATION;
+    
+    document.getElementById('items-container').innerHTML = ''; // Clear items
+    
+    // Spawn initial boss
+    spawnBoss();
+    
+    updateUI();
+}
+
+function startGame() {
+    document.getElementById('start-screen').style.display = 'none';
+    document.getElementById('game-over').style.display = 'none';
+    init();
+    gameState = 'PLAYING';
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+}
+
+function restartGame() {
+    startGame();
+}
+
+function loop(timestamp) {
+    if (gameState !== 'PLAYING') return;
+    
+    const dt = (timestamp - lastTime) / 1000;
+    lastTime = timestamp;
+    
+    if (dt > 0.1) { // Skip large lag spikes
+        requestAnimationFrame(loop);
+        return;
+    }
+
+    gameTime += dt;
+    stageTimer -= dt;
+
+    // Stage Logic
+    if (stageTimer <= 0) {
+        if (currentStage < MAX_STAGES) {
+            nextStage();
+        } else {
+            victory(); // Or endless mode? Let's stick to victory
+            return;
+        }
+    }
+    
+    // Spawning
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+        enemies.push(new Enemy());
+        // Increase difficulty over time (Gentler curve)
+        const difficultyMult = 1 + (gameTime / 60);
+        // Was: 1.0 / (1 + (gameTime / 30)) -> very fast
+        // Now: 1.0 / (1 + (gameTime / 90)) -> slower ramp up
+        spawnRate = 1.0 / (1 + (gameTime / 90)); 
+        if (spawnRate < 0.2) spawnRate = 0.2; // Cap max spawn rate
+        spawnTimer = spawnRate;
+    }
+
+    updateEntities(dt);
+    draw();
+    updateHUD();
+
+    requestAnimationFrame(loop);
+}
+
+function nextStage() {
+    currentStage++;
+    stageTimer = STAGE_DURATION;
+    
+    // Clear enemies but keep items/player stats
+    enemies = [];
+    projectiles = []; // Clear projectiles too? Maybe safer.
+    
+    spawnBoss();
+    
+    spawnText(WIDTH/2, HEIGHT/2 - 100, `第 ${currentStage} 关`, '#ffff00', 60);
+}
+
+function victory() {
+    gameState = 'GAMEOVER';
+    document.getElementById('game-over').style.display = 'flex';
+    document.querySelector('#game-over h1').innerText = "通关胜利!";
+    document.querySelector('#game-over h1').style.color = "#44ff44";
+    document.getElementById('final-time').innerText = document.getElementById('stage-timer-text').innerText; // Just placeholders
+    document.getElementById('final-level').innerText = player.level;
+}
+
+function spawnBoss() {
+    const boss = new Enemy();
+    boss.isBoss = true;
+    boss.radius = isMobile ? 35 : 45; // Smaller on mobile
+    // Nerfed Boss HP: Was 500 + stage*300 -> Now 400 + stage*200
+    boss.hp = 400 + (currentStage * 200); 
+    boss.maxHp = boss.hp;
+    boss.color = '#ff00ff';
+    boss.xpValue = 500; 
+    boss.damage = 10 + currentStage * 1.5; // Reduced damage
+    boss.speed = 80 + currentStage * 4; // Slower boss
+    
+    // Ensure boss spawns away from player
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 400;
+    boss.x = player.x + Math.cos(angle) * dist;
+    boss.y = player.y + Math.sin(angle) * dist;
+    
+    // Keep in bounds
+    boss.x = Math.max(50, Math.min(WIDTH - 50, boss.x));
+    boss.y = Math.max(50, Math.min(HEIGHT - 50, boss.y));
+
+    enemies.push(boss);
+}
+
+function updateEntities(dt) {
+    player.update(dt);
+    
+    // Clones
+    clones.forEach((clone, index) => {
+        clone.update(dt, index, clones.length);
+    });
+
+    // Enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        e.update(dt);
+        
+        // Collision with projectiles
+        // Note: In a real game use spatial partition. Here brute force is fine for ~100 entities
+    }
+
+    // Projectiles
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.update(dt);
+        
+        if (p.life <= 0 || p.x < 0 || p.x > WIDTH || p.y < 0 || p.y > HEIGHT) {
+            projectiles.splice(i, 1);
+            continue;
+        }
+
+        // Check collision
+        let hit = false;
+        for (const e of enemies) {
+            if (p.hitList.includes(e)) continue; // Don't hit same enemy twice
+
+            const dist = Math.hypot(e.x - p.x, e.y - p.y);
+            if (dist < e.radius + p.radius) {
+                if(e.takeDamage(p.damage)) {
+                    // Enemy died, remove from list
+                    const idx = enemies.indexOf(e);
+                    if(idx > -1) enemies.splice(idx, 1);
+                }
+                p.hitList.push(e);
+                
+                if (p.hitList.length > p.pierce) {
+                    hit = true;
+                    break;
+                }
+            }
+        }
+        if (hit) projectiles.splice(i, 1);
+    }
+
+    // XP Orbs
+    for (let i = xpOrbs.length - 1; i >= 0; i--) {
+        if (xpOrbs[i].update(dt)) {
+            xpOrbs.splice(i, 1);
+        }
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+        particles[i].update(dt);
+        if (particles[i].life <= 0) particles.splice(i, 1);
+    }
+
+    // Texts
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        floatingTexts[i].update(dt);
+        if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+    }
+}
+
+function draw() {
+    // Background grid
+    ctx.fillStyle = '#222';
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for(let x=0; x<WIDTH; x+=50) { ctx.moveTo(x,0); ctx.lineTo(x,HEIGHT); }
+    for(let y=0; y<HEIGHT; y+=50) { ctx.moveTo(0,y); ctx.lineTo(WIDTH,y); }
+    ctx.stroke();
+
+    xpOrbs.forEach(o => o.draw(ctx));
+    enemies.forEach(e => e.draw(ctx));
+    clones.forEach(c => c.draw(ctx));
+    projectiles.forEach(p => p.draw(ctx));
+    player.draw(ctx);
+    particles.forEach(p => p.draw(ctx));
+    floatingTexts.forEach(t => t.draw(ctx));
+}
+
+function spawnText(x, y, text, color, size) {
+    floatingTexts.push(new FloatingText(x, y, text, color, size));
+}
+
+function updateHUD() {
+    document.getElementById('stage-text').innerText = currentStage;
+    document.getElementById('stage-timer-text').innerText = Math.ceil(stageTimer);
+}
+
+function updateUI() {
+    // HP
+    const hpPct = Math.max(0, (player.hp / player.maxHp) * 100);
+    document.getElementById('hp-bar').style.width = `${hpPct}%`;
+    document.getElementById('hp-text').innerText = `${Math.ceil(player.hp)}/${player.maxHp}`;
+
+    // XP
+    const xpPct = (player.xp / player.xpToNext) * 100;
+    document.getElementById('xp-bar').style.width = `${xpPct}%`;
+    document.getElementById('lvl-text').innerText = player.level;
+    
+    document.getElementById('score-text').innerText = score;
+}
+
+function gameOver() {
+    gameState = 'GAMEOVER';
+    document.getElementById('game-over').style.display = 'flex';
+    
+    const formattedTime = Math.floor(gameTime/60) + ':' + (Math.floor(gameTime%60)).toString().padStart(2, '0');
+    document.getElementById('final-time').innerText = formattedTime;
+    
+    document.getElementById('final-level').innerText = player.level;
+}
+
+// --- Upgrade System ---
+const UPGRADES = [
+    { id: 'atk_spd', title: '攻击速度', desc: '攻速 +20%', icon: '⚡', apply: (p) => { p.attackSpeedMult += 0.2; } },
+    { id: 'dmg', title: '伤害', desc: '造成伤害 +20%', icon: '💪', apply: (p) => { p.damageMult += 0.2; } },
+    { id: 'hp', title: '生命上限', desc: '+10 生命上限并回血', icon: '❤️', apply: (p) => { p.maxHp += 10; p.hp += 10; } },
+    { id: 'spd', title: '移动速度', desc: '移速 +10%', icon: '👟', apply: (p) => { p.speed += 20; } },
+    { id: 'multi', title: '多重射击', desc: '子弹数量 +1', icon: '🍒', apply: (p) => { p.projectileCount += 1; } },
+    { id: 'pierce', title: '穿透', desc: '子弹穿透 +1', icon: '🏹', apply: (p) => { p.pierce += 1; } },
+    { id: 'range', title: '射程', desc: '+50 攻击距离', icon: '🔭', apply: (p) => { p.range += 50; } },
+    { id: 'clone', title: '影分身', desc: '召唤一个分身协助攻击', icon: '👥', apply: (p) => { clones.push(new Clone()); } },
+    { id: 'clone', title: '影分身', desc: '召唤一个分身协助攻击', icon: '👥', apply: (p) => { clones.push(new Clone()); } }, // Boost chance
+    { id: 'clone', title: '影分身', desc: '召唤一个分身协助攻击', icon: '👥', apply: (p) => { clones.push(new Clone()); } }, // Boost chance
+    { id: 'weapon', title: '新武器', desc: '装备一把新手枪', icon: '🔫', apply: (p) => { if(p.weapons.length < p.maxWeapons) p.weapons.push({ cooldown: 0, maxCooldown: 0.5, type: 'gun' }); } },
+    { id: 'weapon', title: '新武器', desc: '装备一把新手枪', icon: '🔫', apply: (p) => { if(p.weapons.length < p.maxWeapons) p.weapons.push({ cooldown: 0, maxCooldown: 0.5, type: 'gun' }); } }, // Boost chance
+];
+
+function openUpgradeMenu() {
+    gameState = 'PAUSED';
+    const container = document.getElementById('cards-box');
+    container.innerHTML = '';
+    document.getElementById('upgrade-menu').style.display = 'flex';
+
+    // Pick 3 random upgrades
+    const options = [];
+    for(let i=0; i<3; i++) {
+        const u = UPGRADES[Math.floor(Math.random() * UPGRADES.length)];
+        options.push(u);
+    }
+
+    options.forEach(opt => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+            <div class="card-icon">${opt.icon}</div>
+            <div class="card-title">${opt.title}</div>
+            <div class="card-desc">${opt.desc}</div>
+            <div class="card-stat">点击选择</div>
+        `;
+        card.onclick = () => selectUpgrade(opt);
+        container.appendChild(card);
+    });
+}
+
+function selectUpgrade(upgrade) {
+    upgrade.apply(player);
+    
+    // Add icon to items display
+    const itemSlot = document.createElement('div');
+    itemSlot.className = 'item-slot';
+    itemSlot.textContent = upgrade.icon;
+    itemSlot.title = upgrade.title + ": " + upgrade.desc; // Tooltip
+    document.getElementById('items-container').appendChild(itemSlot);
+
+    updateUI();
+    document.getElementById('upgrade-menu').style.display = 'none';
+    
+    // Resume
+    lastTime = performance.now();
+    gameState = 'PLAYING';
+    requestAnimationFrame(loop);
+}
+
+</script>
+</body>
+</html>
